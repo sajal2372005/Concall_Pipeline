@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concall Intelligence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cream: {
+              50: '#FAF9F5',
+              100: '#F7F5EE',
+              200: '#EFECE2',
+              300: '#E5E1D5',
+            },
+            ink: {
+              900: '#111111',
+              700: '#2E2D2A',
+              500: '#64615B',
+              400: '#8C8880',
+            },
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(140, 136, 128, 0.3); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(140, 136, 128, 0.55); }
+  </style>
+</head>
+<body class="h-full bg-cream-100 text-ink-900 dark:bg-[#141413] dark:text-[#F5F3EC] flex flex-col antialiased transition-colors duration-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="h-16 shrink-0 bg-cream-100/95 dark:bg-[#141413]/95 backdrop-blur border-b border-cream-300 dark:border-[#2A2926] px-6 flex items-center justify-between z-10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full bg-ink-900 dark:bg-[#F5F3EC] flex items-center justify-center text-white dark:text-ink-900 shadow-xs">
+        <i data-lucide="activity" class="w-4 h-4"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-bold tracking-tight text-ink-900 dark:text-white">Concall Intelligence</h1>
+          <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cream-200 dark:bg-[#242320] text-ink-500 dark:text-[#A8A49B]">NSE · BSE</span>
+        </div>
+        <p class="text-xs text-ink-500 dark:text-[#9E9A90]">Real-time Earnings Transcript Pipeline</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <!-- WebSocket Status Pill -->
+      <div id="ws-badge" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-white text-ink-700 border border-cream-300 dark:bg-[#1D1C1A] dark:text-[#D6D2C7] dark:border-[#2E2D29]">
+        <span id="ws-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span id="ws-text">Connecting...</span>
+      </div>
+
+      <!-- Backfill Button (Pill Black CTA) -->
+      <button id="backfill-btn" onclick="triggerBackfill()" class="inline-flex items-center gap-1.5 text-xs font-medium px-4 py-2 rounded-full bg-ink-900 hover:bg-ink-700 dark:bg-[#F5F3EC] dark:hover:bg-white text-white dark:text-ink-900 shadow-xs transition cursor-pointer">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        <span>Run Backfill</span>
+      </button>
+
+      <!-- Theme Toggle -->
+      <button onclick="toggleTheme()" title="Toggle theme" class="p-2 rounded-full border border-cream-300 dark:border-[#2E2D29] bg-white dark:bg-[#1D1C1A] text-ink-700 dark:text-[#D6D2C7] hover:bg-cream-200 dark:hover:bg-[#2A2926] transition cursor-pointer">
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Left Sidebar: Filings Feed -->
+    <aside class="w-80 shrink-0 bg-cream-50 dark:bg-[#191816] border-r border-cream-300 dark:border-[#2A2926] flex flex-col">
+      <div class="p-3.5 border-b border-cream-300 dark:border-[#2A2926] space-y-2.5">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Filter by ticker or company..."
+            oninput="renderSidebar()"
+            class="w-full pl-9 pr-3 py-2 text-xs rounded-full bg-white dark:bg-[#141413] border border-cream-300 dark:border-[#2E2D29] text-ink-900 dark:text-[#F5F3EC] placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-ink-900/15 dark:focus:ring-white/20 focus:border-ink-900 dark:focus:border-[#F5F3EC] transition"
+          />
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-ink-500 dark:text-[#9E9A90] px-1">
+          <span>Processed Filings</span>
+          <span id="filing-count" class="font-semibold text-ink-900 dark:text-white">0</span>
+        </div>
+      </div>
+
+      <div id="sidebar-list" class="flex-1 overflow-y-auto p-3 space-y-2">
+        <!-- Populated by JS -->
+      </div>
+    </aside>
+
+    <!-- Right Content Pane -->
+    <main class="flex-1 overflow-y-auto bg-cream-100 dark:bg-[#141413]">
+      <div id="viewer" class="max-w-5xl mx-auto p-6 lg:p-10">
+        <!-- Empty State -->
+        <div class="h-[70vh] flex flex-col items-center justify-center text-center">
+          <div class="w-12 h-12 rounded-full bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2E2D29] flex items-center justify-center text-ink-500 dark:text-[#9E9A90] mb-4">
+            <i data-lucide="file-text" class="w-5 h-5"></i>
+          </div>
+          <h2 class="text-base font-semibold text-ink-900 dark:text-white">No Transcript Selected</h2>
+          <p class="text-sm text-ink-500 dark:text-[#9E9A90] mt-1 max-w-sm">
+            Select a company from the feed on the left, or wait for the watcher to stream a new NSE/BSE earnings call summary.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Real-time Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+  <script>
+    let items = [];
+    let selectedIndex = -1;
+    let activeTab = 'structured'; // 'structured' | 'markdown' | 'json'
+
+    // --- Theme Handling ---
+    if (localStorage.getItem('theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    }
+
+    // --- Utilities ---
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getToneStyle(tone) {
+      const t = (tone || '').toLowerCase();
+      if (t.includes('bullish') || t.includes('positive')) {
+        return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50';
+      }
+      if (t.includes('cautious') || t.includes('optimistic')) {
+        return 'bg-cream-200 text-ink-900 border-cream-300 dark:bg-[#262522] dark:text-[#E8E4D9] dark:border-[#3A3833]';
+      }
+      if (t.includes('defensive') || t.includes('negative') || t.includes('bearish')) {
+        return 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50';
+      }
+      return 'bg-cream-200 text-ink-700 border-cream-300 dark:bg-[#242320] dark:text-[#D6D2C7] dark:border-[#33322E]';
+    }
+
+    function showToast(title, subtitle) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'flex items-start gap-3 bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2E2D29] shadow-lg rounded-2xl px-4 py-3 min-w-[280px] transition-all';
+      el.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-emerald-600 mt-1.5 shrink-0"></span>
+        <div class="text-xs">
+          <div class="font-semibold text-ink-900 dark:text-white">${esc(title)}</div>
+          <div class="text-ink-500 dark:text-[#9E9A90] mt-0.5">${esc(subtitle)}</div>
+        </div>
+      `;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 4500);
+    }
+
+    function copyContent(type) {
+      const item = items[selectedIndex];
+      if (!item) return;
+      const text = type === 'json'
+        ? JSON.stringify(item.summary_json, null, 2)
+        : (item.summary_md || '');
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Copied to clipboard', type === 'json' ? 'Structured JSON copied' : 'Markdown summary copied');
+      });
+    }
+
+    // --- Sidebar Rendering ---
+    function renderSidebar() {
+      const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
+      const listEl = document.getElementById('sidebar-list');
+      const countEl = document.getElementById('filing-count');
+
+      const filtered = items
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          if (!query) return true;
+          return (
+            (item.nse_symbol || '').toLowerCase().includes(query) ||
+            (item.company || '').toLowerCase().includes(query) ||
+            (item.summary_json?.quarter || '').toLowerCase().includes(query)
+          );
+        });
+
+      countEl.textContent = filtered.length;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `
+          <div class="text-center py-10 px-4">
+            <p class="text-xs text-ink-500 dark:text-[#9E9A90]">
+              ${items.length ? 'No matching filings found.' : 'Waiting for concall filings...'}
+            </p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(({ item, idx }) => {
+        const isSelected = idx === selectedIndex;
+        const quarter = item.summary_json?.quarter || (item.status === 'audio_only' ? 'Audio Only' : 'Filing');
+        const source = item.summary_json?.source || item.source || '';
+        const date = item.filing_date || item.summary_json?.call_date || '';
+
+        return `
+          <button onclick="selectItem(${idx})" class="w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+            isSelected
+              ? 'bg-ink-900 text-white border-ink-900 dark:bg-[#F5F3EC] dark:text-ink-900 dark:border-[#F5F3EC] shadow-xs'
+              : 'bg-white dark:bg-[#1F1E1C] border-cream-300/80 dark:border-[#2A2926] hover:border-ink-400 dark:hover:border-[#4A4842]'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-xs tracking-wide ${isSelected ? 'text-white dark:text-ink-900' : 'text-ink-900 dark:text-white'}">
+                ${esc(item.nse_symbol)}
+              </span>
+              <span class="text-[11px] font-mono ${isSelected ? 'text-white/70 dark:text-ink-500' : 'text-ink-400 dark:text-[#8A867E]'}">${esc(date)}</span>
+            </div>
+            <div class="text-xs truncate mt-1 font-medium ${isSelected ? 'text-white/90 dark:text-ink-700' : 'text-ink-700 dark:text-[#D6D2C7]'}">${esc(item.company)}</div>
+            <div class="flex items-center justify-between mt-2.5 gap-2">
+              <span class="text-[10px] font-medium px-2.5 py-0.5 rounded-full truncate max-w-[165px] ${
+                isSelected
+                  ? 'bg-white/15 text-white dark:bg-ink-900/10 dark:text-ink-900'
+                  : 'bg-cream-100 dark:bg-[#2A2926] text-ink-500 dark:text-[#B5B0A6]'
+              }">
+                ${esc(quarter)}
+              </span>
+              ${source ? `<span class="text-[10px] font-semibold ${isSelected ? 'text-white/60 dark:text-ink-500' : 'text-ink-400 dark:text-[#7D7971]'}">${esc(source)}</span>` : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // --- Main Viewer Rendering ---
+    function setTab(tab) {
+      activeTab = tab;
+      renderViewer();
+    }
+
+    function selectItem(idx) {
+      selectedIndex = idx;
+      renderSidebar();
+      renderViewer();
+    }
+
+    function renderViewer() {
+      const viewer = document.getElementById('viewer');
+      const item = items[selectedIndex];
+      if (!item) return;
+
+      const s = item.summary_json;
+
+      // Audio-only state
+      if (!s) {
+        viewer.innerHTML = `
+          <div class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-8">
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-cream-200 text-ink-700 border border-cream-300 dark:bg-[#2A2926] dark:text-[#D6D2C7] dark:border-[#3A3833]">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Audio-Only Filing
+            </span>
+            <h2 class="text-2xl font-bold text-ink-900 dark:text-white mt-3">${esc(item.company)}</h2>
+            <p class="text-sm text-ink-500 dark:text-[#9E9A90] mt-2">
+              An earnings call audio/video recording intimation was filed on ${esc(item.filing_date || 'N/A')}, but the written transcript PDF has not been uploaded yet.
+            </p>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // Header + Tabs
+      const headerHtml = `
+        <div class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-7 mb-6">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                <span class="text-xs font-bold px-3 py-0.5 rounded-full bg-ink-900 text-white dark:bg-[#F5F3EC] dark:text-ink-900">
+                  ${esc(s.nse_symbol)}
+                </span>
+                <span class="text-xs font-medium px-3 py-0.5 rounded-full bg-cream-200 text-ink-700 dark:bg-[#2A2926] dark:text-[#D6D2C7]">
+                  ${esc(s.quarter)}
+                </span>
+                ${s.management_tone ? `
+                  <span class="text-xs font-medium px-3 py-0.5 rounded-full border ${getToneStyle(s.management_tone)}">
+                    Tone: ${esc(s.management_tone)}
+                  </span>` : ''}
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900 dark:text-white">${esc(s.company)}</h2>
+              <div class="flex flex-wrap items-center gap-4 text-xs text-ink-500 dark:text-[#9E9A90] mt-2.5">
+                <span class="inline-flex items-center gap-1.5">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${esc(s.call_date || item.filing_date)}
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <i data-lucide="hash" class="w-3.5 h-3.5"></i> BSE: ${esc(s.scrip_code)}
+                </span>
+                ${s.source_url ? `
+                  <a href="${esc(s.source_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-ink-900 dark:text-white underline underline-offset-4 hover:opacity-70 font-medium">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Source PDF (${esc(s.source)})
+                  </a>` : ''}
+              </div>
+            </div>
+
+            <!-- View Switcher -->
+            <div class="flex items-center gap-1 p-1 rounded-full bg-cream-100 dark:bg-[#141413] border border-cream-300 dark:border-[#2A2926]">
+              ${['structured', 'markdown', 'json'].map(tab => `
+                <button onclick="setTab('${tab}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium capitalize transition cursor-pointer ${
+                  activeTab === tab
+                    ? 'bg-ink-900 text-white dark:bg-[#F5F3EC] dark:text-ink-900'
+                    : 'text-ink-500 dark:text-[#9E9A90] hover:text-ink-900 dark:hover:text-white'
+                }">${tab}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      let bodyHtml = '';
+
+      if (activeTab === 'structured') {
+        bodyHtml = renderStructuredView(s);
+      } else if (activeTab === 'markdown') {
+        bodyHtml = `
+          <div class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-7 lg:p-9">
+            <div class="flex justify-end mb-4">
+              <button onclick="copyContent('md')" class="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-1.5 rounded-full border border-cream-300 dark:border-[#2E2D29] hover:bg-cream-100 dark:hover:bg-[#2A2926] transition cursor-pointer">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Markdown
+              </button>
+            </div>
+            <article class="prose prose-stone dark:prose-invert prose-sm max-w-none">
+              ${marked.parse(item.summary_md || '')}
+            </article>
+          </div>`;
+      } else {
+        bodyHtml = `
+          <div class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-7">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-semibold text-ink-500 dark:text-[#9E9A90] uppercase tracking-wider">Validated Schema Output</span>
+              <button onclick="copyContent('json')" class="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-1.5 rounded-full border border-cream-300 dark:border-[#2E2D29] hover:bg-cream-100 dark:hover:bg-[#2A2926] transition cursor-pointer">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy JSON
+              </button>
+            </div>
+            <pre class="text-xs font-mono bg-ink-900 text-[#F5F3EC] p-5 rounded-2xl overflow-x-auto leading-relaxed">${esc(JSON.stringify(s, null, 2))}</pre>
+          </div>`;
+      }
+
+      viewer.innerHTML = headerHtml + bodyHtml;
+      lucide.createIcons();
+    }
+
+    function renderStructuredView(s) {
+      const tldr = s.tldr || [];
+      const metrics = s.key_metrics || [];
+      const commentary = s.management_commentary || [];
+      const guidance = s.guidance || [];
+      const segments = s.segment_performance || [];
+      const qa = s.notable_qa || [];
+      const risks = s.risks || [];
+
+      return `
+        <div class="space-y-6">
+          <!-- TL;DR Executive Brief -->
+          <section class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] border-l-4 border-l-ink-900 dark:border-l-[#F5F3EC] rounded-3xl p-6 sm:p-7">
+            <div class="flex items-center gap-2 mb-3.5">
+              <i data-lucide="zap" class="w-4 h-4 text-ink-900 dark:text-white"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-ink-900 dark:text-white">TL;DR — 20-Second Brief</h3>
+            </div>
+            <ul class="space-y-2.5">
+              ${tldr.length ? tldr.map(b => `
+                <li class="flex items-start gap-2.5 text-sm text-ink-700 dark:text-[#DEDAD0] leading-relaxed">
+                  <span class="w-1.5 h-1.5 rounded-full bg-ink-900 dark:bg-[#F5F3EC] mt-2 shrink-0"></span>
+                  <span>${esc(b)}</span>
+                </li>`).join('') : '<li class="text-sm text-ink-400 italic">No TL;DR points extracted.</li>'}
+            </ul>
+          </section>
+
+          <!-- Key Metrics KPI Grid -->
+          ${metrics.length ? `
+          <section>
+            <div class="flex items-center gap-2 mb-3 px-1">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-ink-500"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-ink-500 dark:text-[#9E9A90]">Key Metrics Called Out</h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${metrics.map(m => `
+                <div class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-2xl p-5">
+                  <div class="text-xs font-medium text-ink-500 dark:text-[#9E9A90]">${esc(m.metric)}</div>
+                  <div class="text-xl font-bold text-ink-900 dark:text-white mt-1.5 font-mono tracking-tight">${esc(m.value)}</div>
+                  <div class="text-xs text-ink-500 dark:text-[#A8A49B] mt-2 leading-snug">${esc(m.context)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </section>` : ''}
+
+          <!-- Commentary & Guidance Split -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-6 sm:p-7">
+              <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="mic" class="w-4 h-4 text-ink-700 dark:text-[#D6D2C7]"></i>
+                <h3 class="text-sm font-bold text-ink-900 dark:text-white">Management Commentary</h3>
+              </div>
+              <ul class="space-y-3">
+                ${commentary.length ? commentary.map(c => `
+                  <li class="flex items-start gap-2.5 text-sm text-ink-700 dark:text-[#D6D2C7] leading-relaxed">
+                    <span class="w-1.5 h-1.5 rounded-full bg-ink-400 mt-2 shrink-0"></span>
+                    <span>${esc(c)}</span>
+                  </li>`).join('') : '<li class="text-sm text-ink-400 italic">No commentary recorded.</li>'}
+              </ul>
+            </section>
+
+            <section class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-6 sm:p-7">
+              <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="compass" class="w-4 h-4 text-ink-700 dark:text-[#D6D2C7]"></i>
+                <h3 class="text-sm font-bold text-ink-900 dark:text-white">Guidance &amp; Outlook</h3>
+              </div>
+              <ul class="space-y-3">
+                ${guidance.length ? guidance.map(g => `
+                  <li class="flex items-start gap-2.5 text-sm text-ink-700 dark:text-[#D6D2C7] leading-relaxed">
+                    <span class="w-1.5 h-1.5 rounded-full bg-ink-900 dark:bg-[#F5F3EC] mt-2 shrink-0"></span>
+                    <span>${esc(g)}</span>
+                  </li>`).join('') : '<li class="text-sm text-ink-400 italic">No explicit forward guidance stated on the call.</li>'}
+              </ul>
+            </section>
+          </div>
+
+          <!-- Segment Performance -->
+          ${segments.length ? `
+          <section class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-6 sm:p-7">
+            <div class="flex items-center gap-2 mb-4">
+              <i data-lucide="layers" class="w-4 h-4 text-ink-700 dark:text-[#D6D2C7]"></i>
+              <h3 class="text-sm font-bold text-ink-900 dark:text-white">Segment &amp; Vertical Performance</h3>
+            </div>
+            <div class="divide-y divide-cream-200 dark:divide-[#2A2926]">
+              ${segments.map(seg => `
+                <div class="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
+                  <div class="sm:w-44 shrink-0 text-xs font-semibold text-ink-900 dark:text-white">${esc(seg.segment)}</div>
+                  <div class="text-sm text-ink-700 dark:text-[#D6D2C7] leading-relaxed">${esc(seg.notes)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </section>` : ''}
+
+          <!-- Notable Analyst Q&A -->
+          ${qa.length ? `
+          <section class="bg-white dark:bg-[#1D1C1A] border border-cream-300 dark:border-[#2A2926] rounded-3xl p-6 sm:p-7">
+            <div class="flex items-center gap-2 mb-4">
+              <i data-lucide="message-square" class="w-4 h-4 text-ink-700 dark:text-[#D6D2C7]"></i>
+              <h3 class="text-sm font-bold text-ink-900 dark:text-white">Notable Analyst Q&amp;A</h3>
+            </div>
+            <div class="space-y-4">
+              ${qa.map(item => `
+                <div class="rounded-2xl bg-cream-50 dark:bg-[#141413] border border-cream-300/80 dark:border-[#2A2926] p-4 sm:p-5 space-y-2.5">
+                  <div class="flex items-start gap-2.5">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-ink-900 text-white dark:bg-[#F5F3EC] dark:text-ink-900 shrink-0 mt-0.5">Q</span>
+                    <div>
+                      <span class="text-xs font-semibold text-ink-500 dark:text-[#9E9A90]">${esc(item.asked_by || 'Analyst')}</span>
+                      <p class="text-sm font-medium text-ink-900 dark:text-white mt-0.5">${esc(item.question)}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-start gap-2.5 pt-2.5 border-t border-cream-200 dark:border-[#2A2926]">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-cream-200 text-ink-900 dark:bg-[#2A2926] dark:text-white shrink-0 mt-0.5">A</span>
+                    <p class="text-sm text-ink-700 dark:text-[#D6D2C7] leading-relaxed">${esc(item.answer)}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>` : ''}
+
+          <!-- Risks & Concerns -->
+          <section class="bg-cream-200/60 dark:bg-[#1F1D1A] border border-cream-300 dark:border-[#33302A] rounded-3xl p-6 sm:p-7">
+            <div class="flex items-center gap-2 mb-3.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-ink-900 dark:text-white"></i>
+              <h3 class="text-sm font-bold text-ink-900 dark:text-white">Risks &amp; Concerns Flagged</h3>
+            </div>
+            <ul class="space-y-2.5">
+              ${risks.length ? risks.map(r => `
+                <li class="flex items-start gap-2.5 text-sm text-ink-700 dark:text-[#D6D2C7] leading-relaxed">
+                  <span class="w-1.5 h-1.5 rounded-full bg-ink-900 dark:bg-[#F5F3EC] mt-2 shrink-0"></span>
+                  <span>${esc(r)}</span>
+                </li>`).join('') : '<li class="text-sm text-ink-500 italic">No explicit risks flagged on the call.</li>'}
+            </ul>
+          </section>
+        </div>
+      `;
+    }
+
+    // --- API & WebSocket ---
+    async function loadInitial() {
+      try {
+        const res = await fetch('/api/summaries');
+        const data = await res.json();
+        items = data.items || [];
+        renderSidebar();
+        if (items.length) selectItem(0);
+      } catch (err) {
+        console.error('Failed to load initial summaries:', err);
+      }
+    }
+
+    async function triggerBackfill() {
+      const btn = document.getElementById('backfill-btn');
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+      try {
+        await fetch('/api/backfill?days=90', { method: 'POST' });
+        showToast('Backfill triggered', 'Scanning NSE & BSE for the last 90 days...');
+      } finally {
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.classList.remove('opacity-70');
+        }, 2000);
+      }
+    }
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${location.host}/ws/summaries`);
+      const badge = document.getElementById('ws-badge');
+      const dot = document.getElementById('ws-dot');
+      const text = document.getElementById('ws-text');
+
+      ws.onopen = () => {
+        badge.className = 'flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-white text-ink-900 border border-cream-300 dark:bg-[#1D1C1A] dark:text-white dark:border-[#2E2D29]';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+        text.textContent = 'Live Feed';
+      };
+
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.event === 'new_summary') {
+          items.unshift(msg);
+          selectedIndex = 0;
+          renderSidebar();
+          renderViewer();
+          showToast(`New Summary: ${msg.nse_symbol}`, `${msg.company} (${msg.summary_json?.quarter || 'Latest'})`);
+        }
+      };
+
+      ws.onclose = () => {
+        badge.className = 'flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-white text-rose-700 border border-rose-200 dark:bg-[#1D1C1A] dark:text-rose-300 dark:border-rose-900';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse';
+        text.textContent = 'Reconnecting...';
+        setTimeout(connectWS, 3000);
+      };
+    }
+
+    lucide.createIcons();
+    loadInitial();
+    connectWS();
+  </script>
+</body>
+</html>
